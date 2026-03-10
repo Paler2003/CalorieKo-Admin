@@ -8,8 +8,8 @@
       <div class="kpi-tile">
         <div class="kpi-tile__info">
           <p class="kpi-tile__label">{{ tile.title }}</p>
-          <p class="kpi-tile__value">{{ tile.value }}</p>
-          <p v-if="tile.trend" class="kpi-tile__trend">{{ tile.trend }}</p>
+          <p class="kpi-tile__value">{{ loading ? '—' : tile.value }}</p>
+          <p v-if="tile.trend" class="kpi-tile__trend">{{ loading ? 'Loading...' : tile.trend }}</p>
         </div>
         <div
           class="kpi-tile__icon"
@@ -23,38 +23,59 @@
 </template>
 
 <script setup>
+import { ref, onMounted, computed } from 'vue'
 import { Users, Target, Scale, Database } from 'lucide-vue-next'
+import { getDashboardStats } from '../../api/index.js'
 
-const tiles = [
+const loading = ref(true)
+const stats = ref({
+  totalUsers: 0,
+  activeUsers: 0,
+  totalMealLogs: 0,
+  totalActivityLogs: 0,
+  totalCaloriesToday: 0
+})
+
+onMounted(async () => {
+  try {
+    stats.value = await getDashboardStats()
+  } catch (e) {
+    console.error('Failed to fetch dashboard stats:', e)
+  } finally {
+    loading.value = false
+  }
+})
+
+const tiles = computed(() => [
   {
     title: 'Total Enrolled Research Subjects',
-    value: 127,
+    value: stats.value.totalUsers,
     icon: Users,
-    trend: '+12 this month',
+    trend: `${stats.value.activeUsers} active this week`,
     color: '#10b981'
   },
   {
-    title: 'Successful AI Identifications',
-    value: '82%',
+    title: 'Total Meal Logs',
+    value: stats.value.totalMealLogs.toLocaleString(),
     icon: Target,
-    trend: 'Above 75% target',
+    trend: 'All-time logged meals',
     color: '#10b981'
   },
   {
-    title: 'Avg Scale Measurement Stability',
-    value: '1.5s',
+    title: 'Total Activity Logs',
+    value: stats.value.totalActivityLogs.toLocaleString(),
     icon: Scale,
-    trend: 'Optimal range',
+    trend: 'All-time workouts',
     color: '#f59e0b'
   },
   {
-    title: 'Synced Logs Today',
-    value: '2,847',
+    title: 'Calories Logged Today',
+    value: stats.value.totalCaloriesToday.toLocaleString(),
     icon: Database,
-    trend: 'Last sync: 2 min ago',
+    trend: 'Aggregated from all users',
     color: '#10b981'
   }
-]
+])
 </script>
 
 <style scoped>

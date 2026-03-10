@@ -2,29 +2,36 @@
   <div class="ck-card">
     <div class="chart-header">
       <h3 class="chart-title">Nutritional Quantification Trends (Aggregated Data)</h3>
-      <p class="chart-subtitle">Mass-quantified data via PhilFCT integration</p>
+      <p class="chart-subtitle">Live data from CalorieKo API</p>
     </div>
 
-    <div class="chart-container">
-      <Bar :data="chartData" :options="chartOptions" />
+    <div v-if="loading" style="text-align: center; padding: 3rem; color: var(--ck-gray-500);">
+      Loading nutritional data...
     </div>
 
-    <div class="grid-2 stats-footer">
-      <div class="stat-box">
-        <p class="stat-box__label">Total Logged (7 days)</p>
-        <p class="stat-box__value" style="color: #10b981;">156,420</p>
-        <p class="stat-box__unit">kcal</p>
+    <template v-else>
+      <div class="chart-container">
+        <Bar :data="chartData" :options="chartOptions" />
       </div>
-      <div class="stat-box">
-        <p class="stat-box__label">Total Burned (7 days)</p>
-        <p class="stat-box__value" style="color: #f59e0b;">148,350</p>
-        <p class="stat-box__unit">kcal (TDEE calculated)</p>
+
+      <div class="grid-2 stats-footer">
+        <div class="stat-box">
+          <p class="stat-box__label">Total Calories Logged</p>
+          <p class="stat-box__value" style="color: #10b981;">{{ totalCalories.toLocaleString() }}</p>
+          <p class="stat-box__unit">kcal (all summaries)</p>
+        </div>
+        <div class="stat-box">
+          <p class="stat-box__label">Total Macros (Protein / Carbs / Fat)</p>
+          <p class="stat-box__value" style="color: #f59e0b;">{{ totalProtein }}g / {{ totalCarbs }}g / {{ totalFat }}g</p>
+          <p class="stat-box__unit">grams (all summaries)</p>
+        </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup>
+import { ref, computed, onMounted } from 'vue'
 import { Bar } from 'vue-chartjs'
 import {
   Chart as ChartJS,
@@ -35,28 +42,72 @@ import {
   Tooltip,
   Legend
 } from 'chart.js'
+import { getNutritionSummaries } from '../../api/index.js'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend)
 
-const chartData = {
-  labels: ['Weekly Aggregate'],
+const loading = ref(true)
+const summaries = ref([])
+
+onMounted(async () => {
+  try {
+    summaries.value = await getNutritionSummaries()
+  } catch (e) {
+    console.error('Failed to load nutrition summaries:', e)
+  } finally {
+    loading.value = false
+  }
+})
+
+const totalCalories = computed(() =>
+  Math.round(summaries.value.reduce((sum, s) => sum + (s.total_calories || 0), 0))
+)
+
+const totalProtein = computed(() =>
+  Math.round(summaries.value.reduce((sum, s) => sum + (s.total_protein || 0), 0))
+)
+
+const totalCarbs = computed(() =>
+  Math.round(summaries.value.reduce((sum, s) => sum + (s.total_carbs || 0), 0))
+)
+
+const totalFat = computed(() =>
+  Math.round(summaries.value.reduce((sum, s) => sum + (s.total_fat || 0), 0))
+)
+
+const chartData = computed(() => ({
+  labels: ['Aggregated Totals'],
   datasets: [
     {
-      label: 'Total Calories Logged',
-      data: [156420],
+      label: 'Total Calories',
+      data: [totalCalories.value],
       backgroundColor: '#10b981',
       borderRadius: 8,
       barThickness: 80
     },
     {
-      label: 'Total Calories Burned (TDEE)',
-      data: [148350],
+      label: 'Protein (g)',
+      data: [totalProtein.value],
+      backgroundColor: '#3b82f6',
+      borderRadius: 8,
+      barThickness: 80
+    },
+    {
+      label: 'Carbs (g)',
+      data: [totalCarbs.value],
       backgroundColor: '#f59e0b',
+      borderRadius: 8,
+      barThickness: 80
+    },
+    {
+      label: 'Fat (g)',
+      data: [totalFat.value],
+      backgroundColor: '#ef4444',
       borderRadius: 8,
       barThickness: 80
     }
   ]
-}
+}))
 
 const chartOptions = {
   responsive: true,
@@ -79,7 +130,7 @@ const chartOptions = {
       borderColor: '#d1d5db',
       borderWidth: 1,
       callbacks: {
-        label: (ctx) => `${ctx.raw.toLocaleString()} kcal`
+        label: (ctx) => `${ctx.raw.toLocaleString()}`
       }
     }
   },
@@ -91,7 +142,7 @@ const chartOptions = {
     y: {
       grid: { color: '#e5e7eb' },
       ticks: { color: '#6b7280', font: { size: 12 } },
-      title: { display: true, text: 'Calories (kcal)', color: '#6b7280' }
+      title: { display: true, text: 'Value', color: '#6b7280' }
     }
   }
 }

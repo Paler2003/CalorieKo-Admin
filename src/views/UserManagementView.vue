@@ -5,7 +5,7 @@
       <div class="mgmt-header">
         <div>
           <h2 class="page-title">User Management</h2>
-          <p class="page-subtitle">Research Participant Registry & Monitoring</p>
+          <p class="page-subtitle">Research Participant Registry &amp; Monitoring</p>
         </div>
         <div class="header-stats">
           <div class="header-stat">
@@ -26,7 +26,7 @@
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search participants by name or ID..."
+            placeholder="Search participants by name or UID..."
             class="ck-input ck-input--with-icon"
           />
         </div>
@@ -37,47 +37,50 @@
         </select>
       </div>
 
+      <!-- Loading State -->
+      <div v-if="loading" class="empty-state">
+        <p>Loading participants from API...</p>
+      </div>
+
+      <!-- Error State -->
+      <div v-else-if="error" class="empty-state" style="color: #dc2626;">
+        <p>⚠️ {{ error }}</p>
+        <button class="ck-btn ck-btn--primary" style="margin-top: 0.5rem;" @click="loadData">Retry</button>
+      </div>
+
       <!-- Participants Table -->
-      <div class="table-wrapper">
+      <div v-else class="table-wrapper">
         <table class="ck-table">
           <thead>
             <tr>
-              <th>Participant ID</th>
+              <th>UID</th>
               <th>Name</th>
               <th style="text-align: center;">Age</th>
               <th style="text-align: center;">Sex</th>
-              <th>Linked Scale</th>
-              <th>Last Sync</th>
-              <th style="text-align: center;">Logging Consistency</th>
+              <th>Goal</th>
+              <th>Activity Level</th>
+              <th style="text-align: center;">Weight</th>
               <th>Status</th>
               <th style="text-align: center;">Actions</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in filteredParticipants" :key="p.id">
-              <td class="font-mono" style="font-weight: 500; color: var(--ck-gray-900);">{{ p.id }}</td>
+            <tr v-for="p in filteredParticipants" :key="p.uid">
+              <td class="font-mono" style="font-weight: 500; color: var(--ck-gray-900); font-size: 0.75rem;">{{ shortenUid(p.uid) }}</td>
               <td style="font-weight: 500; color: var(--ck-gray-900);">{{ p.name }}</td>
               <td style="text-align: center;">{{ p.age }}</td>
               <td style="text-align: center;">{{ p.sex }}</td>
-              <td class="font-mono">{{ p.linkedScale }}</td>
-              <td>{{ p.lastSync }}</td>
-              <td style="text-align: center;">
-                <div class="consistency-cell">
-                  <div class="ck-progress" style="width: 80px;">
-                    <div
-                      class="ck-progress__bar"
-                      :style="{ width: p.consistency + '%', background: consistencyColor(p.consistency) }"
-                    ></div>
-                  </div>
-                  <span class="consistency-pct">{{ p.consistency }}%</span>
-                </div>
+              <td>
+                <span class="ck-badge" :class="goalBadgeClass(p.goal)">{{ formatGoal(p.goal) }}</span>
               </td>
+              <td>{{ formatActivityLevel(p.activity_level) }}</td>
+              <td style="text-align: center; font-weight: 500;">{{ p.weight }} kg</td>
               <td>
                 <span
                   class="ck-badge"
-                  :class="p.active ? 'ck-badge--success' : 'ck-badge--outline'"
+                  :class="isActive(p) ? 'ck-badge--success' : 'ck-badge--outline'"
                 >
-                  {{ p.active ? 'Active' : 'Inactive' }}
+                  {{ isActive(p) ? 'Active' : 'Inactive' }}
                 </span>
               </td>
               <td style="text-align: center;">
@@ -90,7 +93,7 @@
         </table>
       </div>
 
-      <div v-if="filteredParticipants.length === 0" class="empty-state">
+      <div v-if="!loading && !error && filteredParticipants.length === 0" class="empty-state">
         <p>No participants found.</p>
       </div>
     </div>
@@ -106,47 +109,50 @@
           <div class="modal__body">
             <div class="detail-grid">
               <div class="detail-row">
-                <span class="detail-label">ID:</span>
-                <span class="font-mono">{{ selectedParticipant.id }}</span>
+                <span class="detail-label">UID:</span>
+                <span class="font-mono" style="font-size: 0.75rem;">{{ selectedParticipant.uid }}</span>
               </div>
               <div class="detail-row">
                 <span class="detail-label">Name:</span>
                 <span>{{ selectedParticipant.name }}</span>
               </div>
               <div class="detail-row">
+                <span class="detail-label">Email:</span>
+                <span>{{ selectedParticipant.email }}</span>
+              </div>
+              <div class="detail-row">
                 <span class="detail-label">Age / Sex:</span>
                 <span>{{ selectedParticipant.age }} / {{ selectedParticipant.sex }}</span>
               </div>
               <div class="detail-row">
-                <span class="detail-label">Linked Scale:</span>
-                <span class="font-mono">{{ selectedParticipant.linkedScale }}</span>
+                <span class="detail-label">Weight:</span>
+                <span>{{ selectedParticipant.weight }} kg</span>
               </div>
               <div class="detail-row">
-                <span class="detail-label">Last Sync:</span>
-                <span>{{ selectedParticipant.lastSync }}</span>
+                <span class="detail-label">Height:</span>
+                <span>{{ selectedParticipant.height }} cm</span>
               </div>
               <div class="detail-row">
-                <span class="detail-label">Baseline TDEE:</span>
-                <span>{{ selectedParticipant.baselineTDEE }} kcal</span>
+                <span class="detail-label">Goal:</span>
+                <span>{{ formatGoal(selectedParticipant.goal) }}</span>
+              </div>
+              <div class="detail-row">
+                <span class="detail-label">Activity Level:</span>
+                <span>{{ formatActivityLevel(selectedParticipant.activity_level) }}</span>
               </div>
               <div class="detail-row">
                 <span class="detail-label">BMI:</span>
-                <span>{{ selectedParticipant.bmi }}</span>
+                <span style="font-weight: 600;">{{ computeBMI(selectedParticipant) }}</span>
               </div>
               <div class="detail-row">
-                <span class="detail-label">Consistency:</span>
-                <span style="font-weight: 600;">{{ selectedParticipant.consistency }}%</span>
+                <span class="detail-label">Joined:</span>
+                <span>{{ formatDate(selectedParticipant.created_at) }}</span>
               </div>
             </div>
 
             <div class="modal-actions">
-              <button class="ck-btn ck-btn--primary" style="flex: 1;">
-                <MailIcon :size="18" />
-                <span>Reset Password</span>
-              </button>
-              <button class="ck-btn" style="background: #fecaca; color: #dc2626; flex: 1;">
-                <UserXIcon :size="18" />
-                <span>Deactivate</span>
+              <button class="ck-btn ck-btn--primary" style="flex: 1;" @click="selectedParticipant = null">
+                <span>Close</span>
               </button>
             </div>
           </div>
@@ -157,44 +163,102 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   Search as SearchIcon,
   Eye as EyeIcon,
-  X as XIcon,
-  Mail as MailIcon,
-  UserX as UserXIcon
+  X as XIcon
 } from 'lucide-vue-next'
+import { getProfiles, getActivityLogs } from '../api/index.js'
 
 const searchQuery = ref('')
 const statusFilter = ref('all')
 const selectedParticipant = ref(null)
+const loading = ref(true)
+const error = ref(null)
+const participants = ref([])
+const activityLogs = ref([])
 
-const participants = [
-  { id: 'P-0001', name: 'Maria Santos', age: 28, sex: 'F', linkedScale: 'SC-001', lastSync: '2 mins ago', consistency: 94, active: true, baselineTDEE: 1850, bmi: 22.1 },
-  { id: 'P-0002', name: 'Juan Dela Cruz', age: 34, sex: 'M', linkedScale: 'SC-012', lastSync: '15 mins ago', consistency: 87, active: true, baselineTDEE: 2200, bmi: 24.5 },
-  { id: 'P-0003', name: 'Ana Reyes', age: 22, sex: 'F', linkedScale: 'SC-022', lastSync: '1 hour ago', consistency: 92, active: true, baselineTDEE: 1750, bmi: 20.8 },
-  { id: 'P-0004', name: 'Carlos Garcia', age: 45, sex: 'M', linkedScale: 'SC-035', lastSync: '3 hours ago', consistency: 76, active: true, baselineTDEE: 2350, bmi: 27.2 },
-  { id: 'P-0005', name: 'Lisa Fernandez', age: 31, sex: 'F', linkedScale: 'SC-047', lastSync: '2 days ago', consistency: 45, active: false, baselineTDEE: 1900, bmi: 23.4 },
-  { id: 'P-0006', name: 'Mark Villanueva', age: 26, sex: 'M', linkedScale: 'SC-053', lastSync: '5 mins ago', consistency: 98, active: true, baselineTDEE: 2100, bmi: 21.9 },
-  { id: 'P-0007', name: 'Cherry Mae Tan', age: 29, sex: 'F', linkedScale: 'SC-068', lastSync: '30 mins ago', consistency: 88, active: true, baselineTDEE: 1800, bmi: 22.7 },
-  { id: 'P-0008', name: 'Roberto Aquino', age: 38, sex: 'M', linkedScale: 'SC-074', lastSync: '1 hour ago', consistency: 81, active: true, baselineTDEE: 2280, bmi: 25.1 }
-]
+async function loadData() {
+  loading.value = true
+  error.value = null
+  try {
+    const [profiles, logs] = await Promise.all([getProfiles(), getActivityLogs()])
+    participants.value = profiles
+    activityLogs.value = logs
+  } catch (e) {
+    error.value = `Could not connect to API. Make sure 'php artisan serve' is running. (${e.message})`
+  } finally {
+    loading.value = false
+  }
+}
 
-const activeCount = computed(() => participants.filter(p => p.active).length)
+onMounted(loadData)
+
+const isActive = (p) => {
+  const weekAgo = Date.now() - (7 * 24 * 60 * 60 * 1000)
+  return activityLogs.value.some(log => log.uid === p.uid && log.timestamp > weekAgo)
+}
+
+const activeCount = computed(() => participants.value.filter(p => isActive(p)).length)
 
 const filteredParticipants = computed(() =>
-  participants.filter(p => {
+  participants.value.filter(p => {
     const matchSearch = p.name.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      p.id.toLowerCase().includes(searchQuery.value.toLowerCase())
+      p.uid.toLowerCase().includes(searchQuery.value.toLowerCase())
     const matchStatus = statusFilter.value === 'all' ||
-      (statusFilter.value === 'active' && p.active) ||
-      (statusFilter.value === 'inactive' && !p.active)
+      (statusFilter.value === 'active' && isActive(p)) ||
+      (statusFilter.value === 'inactive' && !isActive(p))
     return matchSearch && matchStatus
   })
 )
 
-const consistencyColor = (c) => c >= 80 ? '#10b981' : c >= 60 ? '#f59e0b' : '#ef4444'
+const shortenUid = (uid) => uid ? uid.substring(0, 8) + '...' : ''
+
+const formatGoal = (goal) => {
+  const map = {
+    'gain_muscle': 'Build Muscle',
+    'weight_loss': 'Weight Loss',
+    'lose_weight': 'Weight Loss',
+    'diabetes': 'Diabetes Mgmt',
+    'general': 'General Health',
+    'maintain': 'Maintain'
+  }
+  return map[goal] || goal || 'Not Set'
+}
+
+const goalBadgeClass = (goal) => {
+  const map = {
+    'gain_muscle': 'ck-badge--danger',
+    'weight_loss': 'ck-badge--primary',
+    'lose_weight': 'ck-badge--primary',
+    'diabetes': 'ck-badge--warning',
+    'general': 'ck-badge--success',
+    'maintain': 'ck-badge--outline'
+  }
+  return map[goal] || 'ck-badge--outline'
+}
+
+const formatActivityLevel = (level) => {
+  const map = {
+    'not_very_active': 'Sedentary',
+    'lightly_active': 'Light',
+    'active': 'Active',
+    'very_active': 'Very Active'
+  }
+  return map[level] || level || '—'
+}
+
+const computeBMI = (p) => {
+  if (!p.weight || !p.height) return '—'
+  const heightM = p.height / 100
+  return (p.weight / (heightM * heightM)).toFixed(1)
+}
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '—'
+  return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+}
 
 const showDetail = (p) => { selectedParticipant.value = p }
 </script>
@@ -219,9 +283,6 @@ const showDetail = (p) => { selectedParticipant.value = p }
   background: var(--ck-gray-50); border: 1px solid var(--ck-gray-200);
   border-radius: var(--ck-radius-lg); overflow-x: auto;
 }
-
-.consistency-cell { display: flex; align-items: center; gap: 0.5rem; justify-content: center; }
-.consistency-pct { font-size: 0.75rem; font-weight: 500; color: var(--ck-gray-700); width: 2.5rem; }
 
 .action-btn {
   padding: 0.375rem; color: var(--ck-gray-500); border-radius: var(--ck-radius-md);
